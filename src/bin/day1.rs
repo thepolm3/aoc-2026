@@ -12,16 +12,10 @@ fn main() {
         *e += 1;
     }
     let sorted = map.into_iter().sorted_by_key(|(_, b)| *b).collect_vec();
-    let p1: usize = sorted
-        .iter()
-        .copied()
-        .rev()
-        .take(3)
-        .map(|(a, _)| a)
-        .product();
+    let p1: usize = sorted[sorted.len() - 3..].iter().map(|(a, _)| a).product();
 
     dbg!(p1);
 
-    let p2: usize = sorted.iter().copied().take(3).map(|(a, _)| a).product();
+    let p2: usize = sorted[0..3].iter().map(|(a, _)| a).product();
     dbg!(p2);
 }
