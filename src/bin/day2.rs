@@ -129,7 +129,7 @@ fn main() {
     assert_eq!(p2, p2_bitmap);
 
     //okay let's golf this solution, and make it impenetrable
-    let magic = chars.fold(0, |acc, c| acc | 1 << c as u8 & 28 >> 2);
+    let magic = chars.fold(0, |acc, c| acc | 1 << ((c as u8 & 28) >> 2));
 
     let p2_magic = input.len() * 6
         + [16, 8, 64, 2, 1, 32]
