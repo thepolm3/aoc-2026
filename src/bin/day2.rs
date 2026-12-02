@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use itertools::Itertools;
 
 const COLOURS: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
