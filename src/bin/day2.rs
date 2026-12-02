@@ -1,5 +1,3 @@
-use std::convert::identity;
-
 use itertools::Itertools;
 
 const COLOURS: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
@@ -91,7 +89,7 @@ fn main() {
     //this could be some kind of bithacking probably
     //notably if we know which colours are present we can do this in O(1) time
     let mut present = [false; 7];
-    for c in chars {
+    for c in chars.clone() {
         present[COLOURS.iter().position(|&x| x == c).unwrap()] = true;
     }
     let first_present = present[1..].iter().position(|x| *x).unwrap_or(5);
@@ -100,11 +98,47 @@ fn main() {
     // (so each gets a +6), then each of the present values counts for -1 (which is 5 - first_present)
     let p2_const = input.len() * 6 + first_present - 5;
 
-    for colour in COLOURS {
-        println!("{colour}, {:0b}", colour as usize);
-    }
-
     assert_eq!(p2_const, p2);
+
+    //okay let's do the bit nonsense
+
+    // r, 11[100]10 -> 4
+    // o, 11[011]11 -> 3
+    // y, 11[110]01 -> 6
+    // g, 11[001]11 -> 1
+    // b, 11[000]10 -> 0
+    // v, 11[101]10 -> 5
+
+    // so we mask with 0011100 (28), bitshift down twice, then we have a number from 1 to 8.
+
+    //bitmap with r=4,o=3,y=6,g=1,b=0,v=5
+    let found: u8 = chars
+        .clone()
+        .map(|c| c as u8)
+        .map(|c| c & 0b001_1100) //masked
+        .map(|c| c >> 2) //shift down to give number from 1 to 8
+        .fold(0, |val, c| val | 1 << c); // set the bit at index c
+
+    let first_present = [4, 3, 6, 1, 0, 5]
+        .into_iter()
+        .map(|x| 1 << x)
+        .position(|x: u8| found & x > 0)
+        .unwrap_or(5);
+
+    let p2_bitmap = input.len() * 6 + first_present - 5;
+    assert_eq!(p2, p2_bitmap);
+
+    //okay let's golf this solution, and make it impenetrable
+    let magic = chars.fold(0, |acc, c| acc | 1 << (((c as u8) & 28) >> 2));
+
+    let p2_magic = input.len() * 6
+        + [16, 8, 64, 2, 1, 32]
+            .into_iter()
+            .position(|x: u8| magic & x > 0)
+            .unwrap_or(5)
+        - 5;
+
+    assert_eq!(p2_magic, p2);
 
     println!("p2: {p2}");
 }
