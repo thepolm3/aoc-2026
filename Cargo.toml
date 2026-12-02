@@ -5,8 +5,6 @@ edition = "2024"
 
 [dependencies]
 itertools = "*"
-nom = "*"
-petgraph = "0.8.3"
 
 [lints.clippy]
 pedantic = "warn"
