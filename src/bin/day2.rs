@@ -39,16 +39,21 @@ fn main() {
 
     // we always start at 'r'. Let's assume we have a sequence of every item. The
     // best way to sort it will be in reverse order, e.g rvbgyo, each of these being a distance
-    // of 5. So if all items are present, this should be 30.
+    // of 5. So if all items are present, this should be 25 (5 + 5 + 5 + 5 + 5)
 
-    // Considering runs with _at most_ one of each item. The key insight comes from considering
-    // what happens if one of these sequence is missing: e.g we have rvb[]yo. From b to y will be only
-    // 4, so missing out item decreases the count by 1. So we can get the max distance from r by
-    // multiplying the found elements by 5, and the unfound elements by -1.
+    // Consider runs with _at most_ one of each item: The key insight comes from thinking about
+    // what happens if one item in this sequence is missing: e.g we have rvb[]yo. From b to y will be only
+    // 4, so missing out one item decreases the overall count by 1. Thus we can get the max distance from r by
+    // multiplying the found elements by 5, and the unfound elements by -1. In the case of rvbyo, the total distance
+    // will be 19 (5 + 5 + 5 + (-1) + 5).
+
+    // an insight to simplify iteration is that this simple formula is independent of list traversal order, so
+    // we don't need to reverse the list
 
     // In this problem, there is no need to return to r, so we can skip all elements at the 'end' of the order
-    // e.g if we have rvbgyo (=30), rvbgy (=25) whereas rvbgo (=24). This is what the `skip_while` is doing
-    // we also ignore 'r' for the same reason. If we returned to r we would include both of these.
+    // e.g if we have rvbgyo (25 = 5 + 5 + 5 + 5), rvbgy (20 = 5 + 5 + 5 + 5) whereas rvbgo (19 = 5 + 5 + 5 + (-1) + 5).
+    // This is what the `skip_while` is doing we also ignore 'r' for the same reason. If we returned to r we would
+    // use the whole list and not have the skip_while.
     let dist: isize = COLOURS[1..]
         .iter()
         .skip_while(|x| !counts.contains_key(x))
