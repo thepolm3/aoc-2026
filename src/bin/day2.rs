@@ -86,7 +86,7 @@ fn main() {
     assert_eq!(p2, sorted_p2);
 
     //Okay now let's compress this logic down to the point it barely makes sense any more
-    //this could be some kind of bithacking probably
+    //this could be some kind of bitmask probably
     //notably if we know which colours are present we can do this in O(1) time
     let mut present = [false; 7];
     for c in chars.clone() {
@@ -109,7 +109,7 @@ fn main() {
     // b, 11[000]10 -> 0
     // v, 11[101]10 -> 5
 
-    // so we mask with 0011100 (28), bitshift down twice, then we have a number from 1 to 8.
+    // so we mask with 0011100 (28), bitshift down twice, then we have a unique number from 1 to 8.
 
     //bitmap with r=4,o=3,y=6,g=1,b=0,v=5
     let found: u8 = chars
@@ -129,7 +129,7 @@ fn main() {
     assert_eq!(p2, p2_bitmap);
 
     //okay let's golf this solution, and make it impenetrable
-    let magic = chars.fold(0, |acc, c| acc | 1 << (((c as u8) & 28) >> 2));
+    let magic = chars.fold(0, |acc, c| acc | 1 << c as u8 & 28 >> 2);
 
     let p2_magic = input.len() * 6
         + [16, 8, 64, 2, 1, 32]
