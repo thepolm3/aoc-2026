@@ -1,3 +1,5 @@
+use std::convert::identity;
+
 use itertools::Itertools;
 
 const COLOURS: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
@@ -15,6 +17,10 @@ fn colour_dist(c1: char, c2: char) -> usize {
     (i2 + 6 - i1 - 1).rem_euclid(6) + 1
 }
 
+fn distance_travelled(chars: impl Iterator<Item = char>) -> usize {
+    chars.tuple_windows().map(|(a, b)| colour_dist(a, b)).sum()
+}
+
 fn main() {
     let input = std::fs::read_to_string("inputs/day2.txt").unwrap();
 
@@ -25,15 +31,23 @@ fn main() {
         .chain(input.chars())
         .filter(|x| COLOURS.contains(x)); //strip newlines or spaces or other rubbish
 
-    let p1: usize = chars
+    println!("p1: {}", distance_travelled(chars.clone()));
+
+    //O(nlogn) solution (sorts)
+    let colours_sort_order = "rvbgyo";
+    let sorted = chars
         .clone()
-        .tuple_windows()
-        .map(|(a, b)| colour_dist(a, b))
-        .sum();
+        .sorted_unstable_by_key(|&x| colours_sort_order.chars().position(|y| x == y));
 
-    dbg!(p1);
+    let sorted_p2 = distance_travelled(sorted);
 
-    let counts = chars.counts_by(|x| x);
+    //static solution, O(n)
+
+    //stupid optimisation but I'm da joker baby. Could be a hashmap but I'm da joker baby.
+    let mut buckets = [0; 255];
+    for char in chars.clone() {
+        buckets[char as usize] += 1;
+    }
 
     // we always start at 'r'. Let's assume we have a sequence of every item. The
     // best way to sort it will be in reverse order, e.g rvbgyo, each of these being a distance
@@ -54,18 +68,43 @@ fn main() {
     // use the whole list and not have the skip_while.
     let dist: isize = COLOURS[1..]
         .iter()
-        .skip_while(|x| !counts.contains_key(x))
-        .map(|x| if counts.contains_key(x) { 5 } else { -1 })
+        .skip_while(|&x| buckets[*x as usize] == 0)
+        .map(|x| if buckets[*x as usize] > 0 { 5 } else { -1 })
         .sum();
 
     // now we've solved the case for at most one value, the key insight is that the general case
     // will _always_ consist of runs in the optimal order. Thus, for a run (e.g rrrrrr) to get
     // the internal distance we just need to multiply the number of pairs (length minus one)
     // with 6.
-    let run_dists = counts.values().map(|v| (v - 1) * 6).sum::<usize>();
+    let run_dists = buckets
+        .iter()
+        .filter(|&x| *x > 0)
+        .map(|v| (v - 1) * 6)
+        .sum::<usize>();
 
     //part 2 is the sum of the inter-run distance and the transition distance.
-    let p2 = isize::try_into(dist).map(|x: usize| x + run_dists).unwrap();
+    let p2 = dist.cast_unsigned() + run_dists;
 
-    dbg!(p2);
+    assert_eq!(p2, sorted_p2);
+
+    //Okay now let's compress this logic down to the point it barely makes sense any more
+    //this could be some kind of bithacking probably
+    //notably if we know which colours are present we can do this in O(1) time
+    let mut present = [false; 7];
+    for c in chars {
+        present[COLOURS.iter().position(|&x| x == c).unwrap()] = true;
+    }
+    let first_present = present[1..].iter().position(|x| *x).unwrap_or(5);
+
+    // this formula follows from the logic above. But we fold the +5 into the total counts,
+    // (so each gets a +6), then each of the present values counts for -1 (which is 5 - first_present)
+    let p2_const = input.len() * 6 + first_present - 5;
+
+    for colour in COLOURS {
+        println!("{colour}, {:0b}", colour as usize);
+    }
+
+    assert_eq!(p2_const, p2);
+
+    println!("p2: {p2}");
 }
