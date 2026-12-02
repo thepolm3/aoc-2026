@@ -1,21 +1,21 @@
-use std::collections::BTreeMap;
+use std::convert::identity;
 
 use itertools::Itertools;
 fn main() {
     let input = std::fs::read_to_string("inputs/day1.txt").unwrap();
     let parsed = input.lines().map(|l| l.parse::<usize>().unwrap());
 
-    let mut map: BTreeMap<usize, usize> = BTreeMap::new();
+    // get a sorted list of pairs, (n, count)
+    let sorted = parsed
+        .counts_by(identity)
+        .into_iter()
+        .sorted_by_key(|(_, b)| *b)
+        .collect_vec();
 
-    for v in parsed {
-        let e = map.entry(v).or_default();
-        *e += 1;
-    }
-    let sorted = map.into_iter().sorted_by_key(|(_, b)| *b).collect_vec();
-    let p1: usize = sorted[sorted.len() - 3..].iter().map(|(a, _)| a).product();
+    let p1: usize = sorted.iter().rev().take(3).map(|(x, _count)| x).product();
 
     dbg!(p1);
 
-    let p2: usize = sorted[0..3].iter().map(|(a, _)| a).product();
+    let p2: usize = sorted.iter().take(3).map(|(x, _count)| x).product();
     dbg!(p2);
 }
