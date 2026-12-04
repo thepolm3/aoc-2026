@@ -1,21 +1,19 @@
+use std::convert::identity;
+
 use itertools::Itertools;
 
 fn min_seq(text: &str) -> usize {
-    'run: for run_size in 1..text.len() {
-        for offset in 0..run_size {
-            if !text
-                .chars()
-                .skip(offset)
-                .step_by(run_size)
-                .filter(|x| *x != '?')
-                .all_equal()
-            {
-                continue 'run;
-            }
-        }
-        return run_size;
-    }
-    text.len()
+    (1..text.len())
+        .find(|&run_size| {
+            (0..run_size).all(|offset| {
+                text.chars()
+                    .skip(offset)
+                    .step_by(run_size)
+                    .filter(|x| *x != '?')
+                    .all_equal()
+            })
+        })
+        .unwrap_or(text.len())
 }
 
 fn main() {
