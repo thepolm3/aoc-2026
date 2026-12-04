@@ -10,7 +10,7 @@ fn main() {
 
     let p1: usize = counts
         .iter()
-        .k_smallest_by_key(3, |x| x.1)
+        .k_smallest_relaxed_by_key(3, |x| x.1)
         .map(|x| x.0)
         .product();
 
@@ -18,7 +18,7 @@ fn main() {
 
     let p2: usize = counts
         .iter()
-        .k_largest_by_key(3, |x| x.1)
+        .k_largest_relaxed_by_key(3, |x| x.1)
         .map(|x| x.0)
         .product();
     dbg!(p2);
