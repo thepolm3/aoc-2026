@@ -26,7 +26,7 @@ fn distance_travelled(chars: &[char]) -> usize {
 fn p2_naiive(chars: &[char]) -> usize {
     let colours_sort_order = "rvbgyo";
     let sorted = chars
-        .into_iter()
+        .iter()
         .sorted_unstable_by_key(|&x| colours_sort_order.chars().position(|y| *x == y))
         .copied()
         .collect_vec();
@@ -100,7 +100,7 @@ fn p2_bucket(chars: &[char]) -> usize {
 // (input.len() - 1) * 6 - 5
 fn p2_alternate(chars: &[char]) -> usize {
     let mut present = [false; 7];
-    for c in chars.clone() {
+    for c in chars {
         present[COLOURS.iter().position(|&x| x == *c).unwrap()] = true;
     }
     let first_present = present[1..].iter().position(|x| *x).unwrap_or(5);

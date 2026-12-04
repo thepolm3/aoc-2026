@@ -1,5 +1,3 @@
-use std::convert::identity;
-
 use itertools::Itertools;
 
 fn min_seq(text: &str) -> usize {
