@@ -18,16 +18,12 @@ enum Operation {
 
 impl Operation {
     fn from_str(s: &str) -> Self {
-        if s == "oct" {
-            return Self::Oct;
-        }
-        if s == "bksp" {
-            return Self::Divide(10);
-        }
         if let Some((a, b)) = s.split_once("->") {
             return Self::Replace(a.chars().next().unwrap(), b.chars().next().unwrap());
         }
         match s.chars().next() {
+            Some('b') => Self::Divide(10),
+            Some('o') => Self::Oct,
             Some('*') => Self::Multiply(s[1..].parse::<usize>().unwrap()),
             Some('/') => Self::Divide(s[1..].parse::<usize>().unwrap()),
             Some(_) => Self::Append(s.parse::<usize>().unwrap()),
