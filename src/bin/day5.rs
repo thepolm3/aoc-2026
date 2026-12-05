@@ -3,40 +3,13 @@ use std::{collections::HashSet, hash::Hash};
 
 use itertools::{Itertools, repeat_n};
 
-use crate::Operation::Multiply;
-
-#[derive(Clone, Debug)]
-enum StringOrUsize {
-    String(String),
-    Usize(usize),
-}
-
-impl StringOrUsize {
-    fn as_usize(&self) -> usize {
-        match self {
-            StringOrUsize::String(s) => s.parse::<usize>().unwrap(),
-            StringOrUsize::Usize(x) => *x,
-        }
-    }
-
-    fn as_string(self) -> String {
-        match self {
-            StringOrUsize::String(s) => s,
-            StringOrUsize::Usize(x) => x.to_string(),
-        }
-    }
-
-    fn str_len(&self) -> usize {
-        match self {
-            StringOrUsize::String(x) => x.len(),
-            StringOrUsize::Usize(x) => x.to_string().len(),
-        }
-    }
+fn str_to_usize(s: &str) -> usize {
+    s.parse::<usize>().unwrap()
 }
 
 #[derive(Clone, Copy, Hash)]
 enum Operation {
-    Append(char),
+    Append(usize),
     Multiply(usize),
     Divide(usize),
     Replace(char, char),
@@ -57,7 +30,7 @@ impl Operation {
         match s.chars().next() {
             Some('*') => Self::Multiply(s[1..].parse::<usize>().unwrap()),
             Some('/') => Self::Divide(s[1..].parse::<usize>().unwrap()),
-            Some(n) => Self::Append(n),
+            Some(_) => Self::Append(s.parse::<usize>().unwrap()),
             None => panic!("empty string passed!"),
         }
     }
@@ -70,28 +43,21 @@ impl Operation {
             .collect_vec()
     }
 
-    fn apply(&self, to: StringOrUsize) -> StringOrUsize {
+    fn apply(&self, to: usize) -> usize {
         match *self {
-            Operation::Append(x) => {
-                let mut s = to.as_string();
-                s.push(x);
-                StringOrUsize::String(s)
-            }
-            Multiply(x) => StringOrUsize::Usize(to.as_usize() * x),
-            Operation::Divide(x) => StringOrUsize::Usize(to.as_usize() / x),
-            Operation::Replace(a, b) => {
-                StringOrUsize::String(to.as_string().replace(a, &b.to_string()))
-            }
-            Operation::Oct => StringOrUsize::String(format!("{:.o}", to.as_usize())),
+            Operation::Append(x) => to * 10 + x,
+            Operation::Multiply(x) => to * x,
+            Operation::Divide(x) => to / x,
+            Operation::Replace(a, b) => str_to_usize(&to.to_string().replace(a, &b.to_string())),
+            Operation::Oct => str_to_usize(&format!("{to:.o}")),
         }
     }
 }
 
 fn apply_array(start: usize, ops: &[&Operation]) -> usize {
-    ops.iter()
-        .fold(StringOrUsize::Usize(start), |acc, op| op.apply(acc))
-        .as_usize()
+    ops.iter().fold(start, |acc, op| op.apply(acc))
 }
+
 fn reached_with_steps(ops: &[Operation], n: usize) -> usize {
     repeat_n(ops.iter(), n)
         .multi_cartesian_product()
@@ -101,25 +67,24 @@ fn reached_with_steps(ops: &[Operation], n: usize) -> usize {
 }
 
 fn reach_any_number(ops: &[Operation]) -> usize {
-    let mut reachable = HashSet::from([0usize]);
+    let mut reached = HashSet::new();
 
-    let mut next_reachable = HashSet::new();
-    loop {
-        if reachable == next_reachable {
-            return reachable.iter().sum();
-        }
-        std::mem::swap(&mut reachable, &mut next_reachable);
+    let mut frontier = HashSet::from([0]);
+    while !frontier.is_empty() {
+        let mut next_frontier = HashSet::new();
 
-        for x in &reachable {
+        for x in &frontier {
             for op in ops {
-                let result = op.apply(StringOrUsize::Usize(*x));
-                if result.str_len() <= 4 {
-                    next_reachable.insert(result.as_usize());
+                let result = op.apply(*x);
+                if result <= 9999 && !reached.contains(&result) && !frontier.contains(&result) {
+                    next_frontier.insert(result);
                 }
             }
         }
+        reached.extend(frontier);
+        frontier = next_frontier;
     }
-    0
+    reached.into_iter().sum()
 }
 
 fn main() {
@@ -133,4 +98,21 @@ fn main() {
     let p2 = reach_any_number(&ops);
 
     dbg!(p2);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_reached_with_steps() {
+        let ops = Operation::parse_array("[9] [*9] [/2] [1->9] [oct] [bksp]");
+        assert_eq!(reached_with_steps(&ops, 3), 4268);
+    }
+
+    #[test]
+    fn test_reached_any_number() {
+        let ops = Operation::parse_array("[9] [*9] [/2] [1->9] [oct] [bksp]");
+        assert_eq!(reach_any_number(&ops), 35_332_647);
+    }
 }
