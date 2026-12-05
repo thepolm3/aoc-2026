@@ -8,18 +8,18 @@ fn str_to_usize(s: &str) -> usize {
 }
 
 #[derive(Clone, Copy, Hash)]
-enum Operation {
+enum Operation<'a> {
     Append(usize),
     Multiply(usize),
     Divide(usize),
-    Replace(char, char),
+    Replace(&'a str, &'a str),
     Oct,
 }
 
-impl Operation {
-    fn from_str(s: &str) -> Self {
+impl<'a> Operation<'a> {
+    fn from_str(s: &'a str) -> Self {
         if let Some((a, b)) = s.split_once("->") {
-            return Self::Replace(a.chars().next().unwrap(), b.chars().next().unwrap());
+            return Self::Replace(a, b);
         }
         match s.chars().next() {
             Some('b') => Self::Divide(10),
@@ -31,7 +31,7 @@ impl Operation {
         }
     }
 
-    fn parse_array(s: &str) -> Vec<Self> {
+    fn parse_array(s: &'a str) -> Vec<Self> {
         s.split(['[', ']'])
             .map(str::trim)
             .filter(|s| !s.is_empty())
@@ -44,7 +44,7 @@ impl Operation {
             Operation::Append(x) => to * 10 + x,
             Operation::Multiply(x) => to * x,
             Operation::Divide(x) => to / x,
-            Operation::Replace(a, b) => str_to_usize(&to.to_string().replace(a, &b.to_string())),
+            Operation::Replace(a, b) => str_to_usize(&to.to_string().replace(a, b)),
             Operation::Oct => str_to_usize(&format!("{to:.o}")),
         }
     }
