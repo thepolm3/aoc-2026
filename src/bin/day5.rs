@@ -1,5 +1,5 @@
 use core::panic;
-use std::hash::Hash;
+use std::{collections::HashSet, hash::Hash};
 
 use itertools::{Itertools, repeat_n};
 
@@ -23,6 +23,13 @@ impl StringOrUsize {
         match self {
             StringOrUsize::String(s) => s,
             StringOrUsize::Usize(x) => x.to_string(),
+        }
+    }
+
+    fn str_len(&self) -> usize {
+        match self {
+            StringOrUsize::String(x) => x.len(),
+            StringOrUsize::Usize(x) => x.to_string().len(),
         }
     }
 }
@@ -93,6 +100,28 @@ fn reached_with_steps(ops: &[Operation], n: usize) -> usize {
         .sum()
 }
 
+fn reach_any_number(ops: &[Operation]) -> usize {
+    let mut reachable = HashSet::from([0usize]);
+
+    let mut next_reachable = HashSet::new();
+    loop {
+        if reachable == next_reachable {
+            return reachable.iter().sum();
+        }
+        std::mem::swap(&mut reachable, &mut next_reachable);
+
+        for x in &reachable {
+            for op in ops {
+                let result = op.apply(StringOrUsize::Usize(*x));
+                if result.str_len() <= 4 {
+                    next_reachable.insert(result.as_usize());
+                }
+            }
+        }
+    }
+    0
+}
+
 fn main() {
     let input = std::fs::read_to_string("inputs/day5.txt").unwrap();
     let ops = Operation::parse_array(&input);
@@ -100,4 +129,8 @@ fn main() {
     let p1 = reached_with_steps(&ops, 3);
 
     dbg!(p1);
+
+    let p2 = reach_any_number(&ops);
+
+    dbg!(p2);
 }
