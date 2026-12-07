@@ -27,7 +27,7 @@ fn get_edges(input: &str) -> GridGraph {
     edges
 }
 
-fn distances_to<'a>(graph: &GridGraph, node: isize) -> HashMap<isize, isize> {
+fn distances_to(graph: &GridGraph, node: isize) -> HashMap<isize, isize> {
     let mut result = HashMap::new();
 
     let mut frontier = HashSet::from([node]);
