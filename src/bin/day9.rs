@@ -136,8 +136,10 @@ fn complete(original_grid: Grid) -> Result<Grid, Grid> {
                 }
             }
         }
+        Err(original_grid)
+    } else {
+        Ok(grid)
     }
-    Ok(grid)
 }
 
 fn main() {
