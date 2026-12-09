@@ -18,6 +18,10 @@ impl std::fmt::Display for Grid {
         Ok(())
     }
 }
+pub const NORTH: usize = 0;
+pub const EAST: usize = 1;
+pub const SOUTH: usize = 2;
+pub const WEST: usize = 3;
 
 impl Grid {
     #[must_use]
@@ -102,5 +106,15 @@ impl Grid {
     pub fn enumerate(&self) -> impl Iterator<Item = (&char, (isize, isize))> {
         self.positions()
             .map(|(x, y)| (self.get((x, y)).unwrap(), (x, y)))
+    }
+}
+
+pub fn opposite_dir(dir: usize) -> usize {
+    match dir {
+        NORTH => SOUTH,
+        EAST => WEST,
+        SOUTH => NORTH,
+        WEST => EAST,
+        _ => panic!("invalid dir passed to opposite_dir"),
     }
 }

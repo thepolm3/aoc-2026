@@ -1,3 +1,5 @@
+use aoc_2026::grid::{EAST, Grid, NORTH, SOUTH, WEST, opposite_dir};
+use arrayvec::ArrayVec;
 use std::collections::{HashMap, HashSet};
 
 const TIME_TO_PRINT: [(char, usize); 6] =
@@ -17,7 +19,15 @@ const BLOCKS_NESW: [[char; 4]; 4] = [
     ['-', 'F', '7', '#'],
     ['|', 'J', '7', '#'],
 ];
-use aoc_2026::grid::Grid;
+
+const CONNECTION_MAP: [([usize; 2], char); 6] = [
+    ([NORTH, EAST], 'L'),
+    ([NORTH, SOUTH], '|'),
+    ([NORTH, WEST], 'J'),
+    ([EAST, SOUTH], 'F'),
+    ([EAST, WEST], '-'),
+    ([SOUTH, WEST], '7'),
+];
 use itertools::Itertools;
 fn time_to_print(grid: &Grid, print_times: &HashMap<char, usize>) -> isize {
     grid.enumerate()
@@ -27,66 +37,44 @@ fn time_to_print(grid: &Grid, print_times: &HashMap<char, usize>) -> isize {
         .sum()
 }
 
-const CONNECTION_MAP: [([usize; 2], char); 6] = [
-    ([0, 1], 'L'),
-    ([0, 2], '|'),
-    ([0, 3], 'J'),
-    ([1, 2], 'F'),
-    ([1, 3], '-'),
-    ([2, 3], '7'),
-];
+fn possible_connections(grid: &Grid, pos: (isize, isize)) -> ArrayVec<char, 6> {
+    let nbrs = Grid::orthogonal(pos).map(|x| grid.get(x).unwrap_or(&'#'));
+    let possible_directions: ArrayVec<_, 4> = (0..4)
+        .into_iter()
+        .filter(|&dir| nbrs[dir] == &'.' || CONNECTIONS_TO_NESW[dir].contains(nbrs[dir]))
+        .collect();
+    let forced_directions: ArrayVec<_, 4> = (0..4)
+        .into_iter()
+        .filter(|&dir| CONNECTIONS_TO_NESW[dir].contains(nbrs[dir]))
+        .collect();
 
-fn get_connection(connections_nesw: &[char; 4]) -> char {
-    let forced = (0..4)
-        .filter(|&i| CONNECTIONS_TO_NESW[i].contains(&connections_nesw[i]))
-        .collect_vec();
-    let blocked = (0..4)
-        .filter(|&i| BLOCKS_NESW[i].contains(&connections_nesw[i]))
-        .collect_vec();
-
-    for (dirs, char) in CONNECTION_MAP {
-        //if we can connect to both, we must, or if we can't connect to the other two, we must
-        if dirs.into_iter().all(|dir| forced.contains(&dir))
-            || [0, 1, 2, 3]
-                .iter()
-                .filter(|dir| !dirs.contains(*dir))
-                .all(|dir| blocked.contains(dir))
-        {
-            return char;
-        }
-    }
-    //if we're not forced, we're free
-    '.'
+    CONNECTION_MAP
+        .into_iter()
+        .filter_map(|(dirs, c)| {
+            (forced_directions.iter().all(|dir| dirs.contains(dir))
+                && dirs
+                    .into_iter()
+                    .all(|dir| possible_directions.contains(&dir)))
+            .then_some(c)
+        })
+        .collect()
 }
 
 fn fill_out(grid: &mut Grid) {
     let positions: Vec<_> = grid.positions().collect();
     loop {
         let mut changed = false;
-        for &pos @ (x, y) in &positions {
-            if let Some('.') = grid.get(pos) {
-                //NESW order
-                let nbrs = Grid::orthogonal(pos).map(|pos| *grid.get(pos).unwrap_or(&'#'));
-                let char = get_connection(&nbrs);
-                if char != '.' {
-                    changed = true;
-                    grid.set(pos, char);
-                }
+        for &pos in &positions {
+            if Some(&'.') == grid.get(pos)
+                && let Ok(char) = possible_connections(grid, pos).into_iter().exactly_one()
+            {
+                changed = true;
+                grid.set(pos, char);
             }
         }
         if !changed {
             break;
         }
-    }
-}
-
-fn opposite_dir(dir: usize) -> usize {
-    match dir {
-        0 => 2,
-        1 => 3,
-        2 => 0,
-        3 => 1,
-        _ => panic!("invalid dir passed to opposite_dir"),
     }
 }
 
@@ -129,27 +117,6 @@ fn has_closed_subloop(grid: &Grid) -> bool {
     finished && n_loops > 1 || !finished && n_loops > 0
 }
 
-fn possible_connections(grid: &Grid, pos: (isize, isize)) -> Vec<char> {
-    let nbrs = Grid::orthogonal(pos).map(|x| grid.get(x).unwrap_or(&'#'));
-    let possible_directions = (0..4)
-        .into_iter()
-        .filter(|&dir| nbrs[dir] == &'.' || CONNECTIONS_TO_NESW[dir].contains(nbrs[dir]))
-        .collect_vec();
-    let forced_directions = (0..4)
-        .into_iter()
-        .filter(|&dir| CONNECTIONS_TO_NESW[dir].contains(nbrs[dir]))
-        .collect_vec();
-    CONNECTION_MAP
-        .into_iter()
-        .filter_map(|(dirs, c)| {
-            (forced_directions.iter().all(|dir| dirs.contains(dir))
-                && dirs
-                    .into_iter()
-                    .all(|dir| possible_directions.contains(&dir)))
-            .then_some(c)
-        })
-        .collect()
-}
 // returns bool if the grid is complete and valid, false otherwise
 fn complete(mut grid: Grid) -> Result<Grid, Grid> {
     fill_out(&mut grid);
@@ -169,7 +136,7 @@ fn complete(mut grid: Grid) -> Result<Grid, Grid> {
             }
         }
     }
-    return Ok(grid);
+    Ok(grid)
 }
 
 fn main() {
@@ -182,7 +149,7 @@ fn main() {
     if let Ok(grid) = complete(grid) {
         let p2 = time_to_print(&grid, &print_times);
         dbg!(p2);
-    };
+    }
 }
 
 #[cfg(test)]
@@ -312,7 +279,7 @@ LJLJL----J",
 
     #[test]
     fn test_p2() {
-        let mut grid = Grid::parse_str(
+        let grid = Grid::parse_str(
             "F-7#F7
 L.....
 F..JF.
@@ -332,7 +299,7 @@ FJ|L7|
 L-J#LJ"
             )
         );
-        let mut grid = Grid::parse_str(
+        let grid = Grid::parse_str(
             "..........
 .|.F..|...
 ..|....-..
