@@ -118,10 +118,11 @@ fn has_closed_subloop(grid: &Grid) -> bool {
 }
 
 // returns bool if the grid is complete and valid, false otherwise
-fn complete(mut grid: Grid) -> Result<Grid, Grid> {
+fn complete(original_grid: Grid) -> Result<Grid, Grid> {
+    let mut grid = original_grid.clone();
     fill_out(&mut grid);
     if has_closed_subloop(&grid) {
-        return Err(grid);
+        return Err(original_grid);
     }
     if let Some(position) = grid.positions().find(|&pos| grid.get(pos) == Some(&'.')) {
         let original_char = *grid.get(position).unwrap();
