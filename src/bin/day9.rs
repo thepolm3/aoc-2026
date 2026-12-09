@@ -27,12 +27,6 @@ fn time_to_print(grid: &Grid, print_times: &HashMap<char, usize>) -> isize {
         .sum()
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Connect {
-    Yes,
-    No,
-    Unknown,
-}
 const CONNECTION_MAP: [([usize; 2], char); 6] = [
     ([0, 1], 'L'),
     ([0, 2], '|'),
@@ -41,21 +35,26 @@ const CONNECTION_MAP: [([usize; 2], char); 6] = [
     ([1, 3], '-'),
     ([2, 3], '7'),
 ];
-fn get_connection(connections: &[Connect]) -> char {
+fn get_connection(connections_nesw: &[char; 4]) -> char {
+    let forced = (0..4)
+        .filter(|&i| CONNECTIONS_TO_NESW[i].contains(&connections_nesw[i]))
+        .collect_vec();
+    let blocked = (0..4)
+        .filter(|&i| BLOCKS_NESW[i].contains(&connections_nesw[i]))
+        .collect_vec();
+
     for (dirs, char) in CONNECTION_MAP {
-        //if we can connect to both, we must
-        if dirs.into_iter().all(|dir| connections[dir] == Connect::Yes) {
-            return char;
-        }
-        //alternatively, if we can't connect to the other two, then we must
-        if [0, 1, 2, 3]
-            .into_iter()
-            .filter(|x| !dirs.contains(x))
-            .all(|dir| connections[dir] == Connect::No)
+        //if we can connect to both, we must, or if we can't connect to the other two, we must
+        if dirs.into_iter().all(|dir| forced.contains(&dir))
+            || [0, 1, 2, 3]
+                .iter()
+                .filter(|dir| !dirs.contains(*dir))
+                .all(|dir| blocked.contains(dir))
         {
             return char;
         }
     }
+    //if we're not forced, we're free
     '.'
 }
 
@@ -66,23 +65,8 @@ fn fill_out(grid: &mut Grid) {
         for &pos @ (x, y) in &positions {
             if let Some('.') = grid.get(pos) {
                 //NESW order
-                let connections = Grid::orthogonal(pos)
-                    .iter()
-                    .zip(CONNECTIONS_TO_NESW)
-                    .zip(BLOCKS_NESW)
-                    .map(|((&pos, connectors), blockers)| {
-                        grid.get(pos).map_or(Connect::No, |c| {
-                            if connectors.contains(c) {
-                                Connect::Yes
-                            } else if blockers.contains(c) {
-                                Connect::No
-                            } else {
-                                Connect::Unknown
-                            }
-                        })
-                    })
-                    .collect_vec();
-                let char = get_connection(&connections);
+                let nbrs = Grid::orthogonal(pos).map(|pos| *grid.get(pos).unwrap_or(&'#'));
+                let char = get_connection(&nbrs);
                 if char != '.' {
                     changed = true;
                     grid.set(pos, char);
