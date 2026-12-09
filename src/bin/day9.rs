@@ -151,31 +151,25 @@ fn possible_connections(grid: &Grid, pos: (isize, isize)) -> Vec<char> {
         .collect()
 }
 // returns bool if the grid is complete and valid, false otherwise
-fn complete(grid: &mut Grid) -> bool {
-    fill_out(grid);
-    if has_closed_subloop(grid) {
-        return false;
+fn complete(mut grid: Grid) -> Result<Grid, Grid> {
+    fill_out(&mut grid);
+    if has_closed_subloop(&grid) {
+        return Err(grid);
     }
-    let mut result = None;
-    if let Some((_, position)) = grid.enumerate().find(|(c, _)| *c == &'.') {
-        for candidate in possible_connections(grid, position) {
-            let mut clone = grid.clone();
-            clone.set(position, candidate);
-            let finished = complete(&mut clone);
-            if finished {
-                result = Some(clone);
-                break;
+    if let Some(position) = grid.positions().find(|&pos| grid.get(pos) == Some(&'.')) {
+        let original_char = *grid.get(position).unwrap();
+        for candidate in possible_connections(&grid, position) {
+            grid.set(position, candidate);
+            match complete(grid) {
+                Ok(grid) => return Ok(grid),
+                Err(grid2) => {
+                    grid = grid2;
+                    grid.set(position, original_char);
+                }
             }
         }
-    } else {
-        return true;
     }
-    if let Some(clone) = result {
-        *grid = clone;
-        true
-    } else {
-        false
-    }
+    return Ok(grid);
 }
 
 fn main() {
@@ -185,11 +179,10 @@ fn main() {
     fill_out(&mut grid);
     let p1 = time_to_print(&grid, &print_times);
     dbg!(p1);
-    let worked = complete(&mut grid);
-    dbg!(worked);
-    let p2 = time_to_print(&grid, &print_times);
-
-    dbg!(p2);
+    if let Ok(grid) = complete(grid) {
+        let p2 = time_to_print(&grid, &print_times);
+        dbg!(p2);
+    };
 }
 
 #[cfg(test)]
@@ -327,11 +320,9 @@ L..7..
 F.....
 L-J#LJ",
         );
-        complete(&mut grid);
 
-        assert!(complete(&mut grid));
         assert_eq!(
-            grid,
+            complete(grid).unwrap(),
             Grid::parse_str(
                 "F-7#F7
 L7|FJ|
@@ -353,9 +344,8 @@ L...#...-.
 ..||..-.-.
 ..........",
         );
-        complete(&mut grid);
         assert_eq!(
-            grid,
+            complete(grid).unwrap(),
             Grid::parse_str(
                 "F7F-7F7F-7
 |||FJ||L7|

@@ -93,7 +93,7 @@ impl Grid {
     }
 
     #[allow(clippy::cast_possible_wrap)]
-    pub fn positions(&self) -> impl Iterator<Item = (isize, isize)> {
+    pub fn positions(&self) -> impl Iterator<Item = (isize, isize)> + use<> {
         (0..self.width as isize).cartesian_product(0..self.height as isize)
     }
 
