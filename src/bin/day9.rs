@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const TIME_TO_PRINT: [(char, usize); 6] =
     [('|', 2), ('-', 3), ('F', 5), ('7', 7), ('L', 11), ('J', 13)];
@@ -35,6 +35,7 @@ const CONNECTION_MAP: [([usize; 2], char); 6] = [
     ([1, 3], '-'),
     ([2, 3], '7'),
 ];
+
 fn get_connection(connections_nesw: &[char; 4]) -> char {
     let forced = (0..4)
         .filter(|&i| CONNECTIONS_TO_NESW[i].contains(&connections_nesw[i]))
@@ -79,6 +80,104 @@ fn fill_out(grid: &mut Grid) {
     }
 }
 
+fn opposite_dir(dir: usize) -> usize {
+    match dir {
+        0 => 2,
+        1 => 3,
+        2 => 0,
+        3 => 1,
+        _ => panic!("invalid dir passed to opposite_dir"),
+    }
+}
+
+fn has_closed_subloop(grid: &Grid) -> bool {
+    let mut visited = HashSet::new();
+    let mut n_loops = 0;
+    let finished = !grid.enumerate().any(|(c, _)| *c == '.');
+    for (c, position) in grid.enumerate() {
+        if !visited.contains(&position) && !['.', '#'].contains(c) {
+            let mut visited_this_loop = HashSet::new();
+            //begin traversal
+            let mut traverser = position;
+            //start pointing north why not
+            let mut direction = 0;
+
+            //should always be true, no pipe leads off the board or into a wall
+            'traverse: while let Some(&pipe) = grid.get(traverser) {
+                //finished traversal
+                if pipe == '.' {
+                    break;
+                }
+                //found a loop
+                if !visited_this_loop.insert(traverser) {
+                    n_loops += 1;
+                    break 'traverse;
+                }
+                direction = CONNECTION_MAP
+                    .into_iter()
+                    .find_map(|(dirs, c)| (pipe == c).then_some(dirs))
+                    .unwrap()
+                    .into_iter()
+                    .find(|&d| d != opposite_dir(direction)) //find the direction that isn't opposite
+                    .unwrap();
+                traverser = Grid::orthogonal(traverser)[direction];
+            }
+            visited.extend(visited_this_loop);
+        }
+    }
+    //a finished grid is permitted one loop, as a treat
+    finished && n_loops > 1 || !finished && n_loops > 0
+}
+
+fn possible_connections(grid: &Grid, pos: (isize, isize)) -> Vec<char> {
+    let nbrs = Grid::orthogonal(pos).map(|x| grid.get(x).unwrap_or(&'#'));
+    let possible_directions = (0..4)
+        .into_iter()
+        .filter(|&dir| nbrs[dir] == &'.' || CONNECTIONS_TO_NESW[dir].contains(nbrs[dir]))
+        .collect_vec();
+    let forced_directions = (0..4)
+        .into_iter()
+        .filter(|&dir| CONNECTIONS_TO_NESW[dir].contains(nbrs[dir]))
+        .collect_vec();
+    CONNECTION_MAP
+        .into_iter()
+        .filter_map(|(dirs, c)| {
+            (forced_directions.iter().all(|dir| dirs.contains(dir))
+                && dirs
+                    .into_iter()
+                    .all(|dir| possible_directions.contains(&dir)))
+            .then_some(c)
+        })
+        .collect()
+}
+// returns bool if the grid is complete and valid, false otherwise
+fn complete(grid: &mut Grid) -> bool {
+    fill_out(grid);
+    if has_closed_subloop(grid) {
+        return false;
+    }
+    let mut result = None;
+    if let Some((_, position)) = grid.enumerate().find(|(c, _)| *c == &'.') {
+        for candidate in possible_connections(grid, position) {
+            let mut clone = grid.clone();
+            clone.set(position, candidate);
+            let finished = complete(&mut clone);
+            if finished {
+                result = Some(clone);
+                break;
+            }
+        }
+    } else {
+        return true;
+    }
+    if let Some(clone) = result {
+        *grid = clone;
+        true
+    } else {
+        false
+    }
+}
+
 fn main() {
     let print_times: HashMap<_, _> = TIME_TO_PRINT.into_iter().collect();
     let input = std::fs::read_to_string("inputs/day9.txt").unwrap();
@@ -86,6 +185,11 @@ fn main() {
     fill_out(&mut grid);
     let p1 = time_to_print(&grid, &print_times);
     dbg!(p1);
+    let worked = complete(&mut grid);
+    dbg!(worked);
+    let p2 = time_to_print(&grid, &print_times);
+
+    dbg!(p2);
 }
 
 #[cfg(test)]
@@ -167,5 +271,103 @@ LJLJL----J";
         fill_out(&mut input);
 
         assert_eq!(input, output);
+    }
+
+    #[test]
+    fn test_subloops() {
+        let grid = Grid::parse_str(
+            "F7.
+LJ.",
+        );
+        assert!(has_closed_subloop(&grid));
+        let grid = Grid::parse_str(
+            "F7
+LJ",
+        );
+        assert!(!has_closed_subloop(&grid));
+        let grid = Grid::parse_str(
+            "F-7
+|#|
+L-J",
+        );
+        assert!(!has_closed_subloop(&grid));
+
+        let grid = Grid::parse_str(
+            "F-7#F7
+L7|FJ|
+FJLJFJ
+L7F7L7
+FJ|L7|
+L-J#LJ",
+        );
+        assert!(!has_closed_subloop(&grid));
+        let grid = Grid::parse_str(
+            "F7F-7F7F-7
+|||FJ||L7|
+||||FJL-J|
+|LJLJF---J
+L--7#L---7
+F--JF-7F7|
+|F7#L7||||
+|||F7|LJLJ
+|||||L---7
+LJLJL----J",
+        );
+
+        assert!(!has_closed_subloop(&grid));
+    }
+
+    #[test]
+    fn test_p2() {
+        let mut grid = Grid::parse_str(
+            "F-7#F7
+L.....
+F..JF.
+L..7..
+F.....
+L-J#LJ",
+        );
+        complete(&mut grid);
+
+        assert!(complete(&mut grid));
+        assert_eq!(
+            grid,
+            Grid::parse_str(
+                "F-7#F7
+L7|FJ|
+FJLJFJ
+L7F7L7
+FJ|L7|
+L-J#LJ"
+            )
+        );
+        let mut grid = Grid::parse_str(
+            "..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........",
+        );
+        complete(&mut grid);
+        assert_eq!(
+            grid,
+            Grid::parse_str(
+                "F7F-7F7F-7
+|||FJ||L7|
+||||FJL-J|
+|LJLJF---J
+L--7#L---7
+F--JF-7F7|
+|F7#L7||||
+|||F7|LJLJ
+|||||L---7
+LJLJL----J"
+            )
+        );
     }
 }
