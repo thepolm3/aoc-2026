@@ -1,6 +1,6 @@
 use std::{
     cmp::Reverse,
-    collections::{BTreeMap, BinaryHeap, HashMap, HashSet, VecDeque},
+    collections::{BinaryHeap, HashMap, HashSet, VecDeque},
 };
 
 use aoc_2026::grid::Grid;
@@ -21,32 +21,23 @@ fn find_then_empty(grid: &mut Grid, c: char) -> ArrayVec<(isize, isize), 12> {
     found
 }
 
-fn optimal_path(grid: &Grid, start: (isize, isize), end: (isize, isize)) -> Option<usize> {
-    let mut visited = HashSet::new();
-
-    let mut frontier = HashSet::from([start]);
-    let mut new_frontier = HashSet::new();
-    for d in 0.. {
-        // println!("{d}\n{frontier:?}\n{new_frontier:?}\n{grid}");
-        if frontier.is_empty() {
-            return None;
+fn get_min_dists(grid: &Grid, from: (isize, isize)) -> HashMap<(isize, isize), usize> {
+    let mut dists = HashMap::from([(from, 0)]);
+    let mut queue = VecDeque::from([from]);
+    while let Some(position) = queue.pop_back() {
+        let d = dists[&position];
+        for nbr in Grid::orthogonal(position) {
+            if grid.get(nbr) == Some(&'.') && !dists.contains_key(&nbr) {
+                dists.insert(nbr, d + 1);
+                queue.push_back(nbr);
+            }
         }
-        if frontier.contains(&end) {
-            return Some(d);
-        }
-
-        for pos in frontier.drain() {
-            visited.insert(pos);
-            new_frontier.extend(
-                Grid::orthogonal(pos)
-                    .into_iter()
-                    .filter(|nbr| grid.get(*nbr).is_some_and(|x| x == &'.'))
-                    .filter(|nbr| !visited.contains(nbr)),
-            );
-        }
-        std::mem::swap(&mut frontier, &mut new_frontier);
     }
-    None
+    dists
+}
+
+fn optimal_path(grid: &Grid, start: (isize, isize), end: (isize, isize)) -> Option<usize> {
+    get_min_dists(grid, start).get(&end).copied()
 }
 
 fn get_optimal_moves(grid: &Grid) -> usize {
@@ -59,34 +50,27 @@ fn get_optimal_moves(grid: &Grid) -> usize {
         .sum()
 }
 
-fn distance_from(grid: &Grid, end: (isize, isize)) -> HashMap<(isize, isize), usize> {
-    grid.positions()
-        .filter(|pos| grid.get(*pos) == Some(&'.'))
-        .filter_map(|pos| optimal_path(grid, pos, end).map(|opt| (pos, opt)))
-        .collect()
-}
-
 fn optimal_path2(
     grid: &Grid,
-    start: ArrayVec<(isize, isize), 12>,
-    end: ArrayVec<(isize, isize), 12>,
+    start: &ArrayVec<(isize, isize), 12>,
+    end: &ArrayVec<(isize, isize), 12>,
 ) -> Option<usize> {
     let mut visited = HashSet::new();
     let len = start.len();
-    let tables: Vec<_> = end.iter().map(|&e| distance_from(grid, e)).collect();
-    let h = |s: &[(isize, isize)]| {
-        s.iter()
-            .zip(&tables)
-            .map(|(p, t)| t.get(p).copied().unwrap_or(usize::MAX / 2))
+    let distances_to_ends: Vec<_> = end.iter().map(|&e| get_min_dists(grid, e)).collect();
+    let heuristic = |dimensions: &[(isize, isize)]| {
+        dimensions
+            .iter()
+            .zip(&distances_to_ends)
+            .map(|(p, t)| t.get(p).copied().unwrap())
             .max()
             .unwrap()
     };
 
-    let d = h(&start);
-    let mut frontier = BinaryHeap::from([Reverse((d, 0, start))]);
-    while let Some(Reverse((d, steps, position))) = frontier.pop() {
-        // println!("{position:?}");
-        if position == end {
+    let d = heuristic(start);
+    let mut frontier = BinaryHeap::from([Reverse((d, 0, start.clone()))]);
+    while let Some(Reverse((_, steps, position))) = frontier.pop() {
+        if position == *end {
             return Some(steps);
         }
         if !visited.insert(position.clone()) {
@@ -109,7 +93,7 @@ fn optimal_path2(
         }
         for nbr in nbrs {
             if !visited.contains(&nbr) {
-                let dist = h(&nbr);
+                let dist = heuristic(&nbr);
                 frontier.push(Reverse((steps + 1 + dist, steps + 1, nbr)));
             }
         }
@@ -121,8 +105,8 @@ fn get_optimal_moves2(grid: &Grid) -> usize {
     let mut grid = grid.clone();
     let starting = find_then_empty(&mut grid, '@');
     let targets = find_then_empty(&mut grid, 'S');
-    println!("starting next one");
-    optimal_path2(&grid, starting, targets).unwrap()
+
+    optimal_path2(&grid, &starting, &targets).unwrap()
 }
 
 fn main() {
