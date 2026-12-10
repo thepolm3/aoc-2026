@@ -1,11 +1,12 @@
 use std::{
     cmp::Reverse,
-    collections::{BinaryHeap, HashSet, VecDeque},
+    collections::{BinaryHeap, VecDeque},
 };
 
 use aoc_2026::grid::Grid;
 use arrayvec::ArrayVec;
 use itertools::Itertools;
+use rustc_hash::FxHashSet;
 
 fn find_all(grid: &Grid, c: char) -> ArrayVec<(isize, isize), 12> {
     grid.enumerate()
@@ -56,7 +57,7 @@ fn optimal_path2(
     start: &ArrayVec<(isize, isize), 12>,
     end: &ArrayVec<(isize, isize), 12>,
 ) -> Option<usize> {
-    let mut visited = HashSet::with_hasher(rustc_hash::FxBuildHasher);
+    let mut visited = FxHashSet::with_hasher(rustc_hash::FxBuildHasher);
     let len = start.len();
     let distances_to_ends: Vec<_> = end.iter().map(|&e| get_min_dists(grid, e)).collect();
     let heuristic = |dimensions: &[(isize, isize)]| {
