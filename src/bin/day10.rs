@@ -1,6 +1,6 @@
 use std::{
     cmp::Reverse,
-    collections::{BinaryHeap, HashMap, HashSet, VecDeque},
+    collections::{BinaryHeap, HashSet, VecDeque},
 };
 
 use aoc_2026::grid::Grid;
@@ -28,7 +28,7 @@ fn get_min_dists(grid: &Grid, from: (isize, isize)) -> Vec<Option<usize>> {
     while let Some(position) = queue.pop_front() {
         let d = dists[grid.coords_to_index(position).unwrap()].unwrap();
         for nbr in Grid::orthogonal(position) {
-            if grid.get(nbr) == Some(&'.') && !dists[grid.coords_to_index(nbr).unwrap()].is_some() {
+            if grid.get(nbr) == Some(&'.') && dists[grid.coords_to_index(nbr).unwrap()].is_none() {
                 dists[grid.coords_to_index(nbr).unwrap()] = Some(d + 1);
                 queue.push_back(nbr);
             }
@@ -56,7 +56,7 @@ fn optimal_path2(
     start: &ArrayVec<(isize, isize), 12>,
     end: &ArrayVec<(isize, isize), 12>,
 ) -> Option<usize> {
-    let mut visited = HashSet::new();
+    let mut visited = HashSet::with_hasher(rustc_hash::FxBuildHasher);
     let len = start.len();
     let distances_to_ends: Vec<_> = end.iter().map(|&e| get_min_dists(grid, e)).collect();
     let heuristic = |dimensions: &[(isize, isize)]| {
