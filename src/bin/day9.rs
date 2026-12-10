@@ -13,13 +13,6 @@ const CONNECTIONS_TO_NESW: [[char; 3]; 4] = [
     ['-', 'L', 'F'],
 ];
 
-const BLOCKS_NESW: [[char; 4]; 4] = [
-    ['-', 'L', 'J', '#'],
-    ['|', 'L', 'F', '#'],
-    ['-', 'F', '7', '#'],
-    ['|', 'J', '7', '#'],
-];
-
 const CONNECTION_MAP: [([usize; 2], char); 6] = [
     ([NORTH, EAST], 'L'),
     ([NORTH, SOUTH], '|'),
