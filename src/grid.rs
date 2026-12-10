@@ -72,7 +72,8 @@ impl Grid {
         }
     }
 
-    fn coords_to_index(&self, pos: (isize, isize)) -> Option<usize> {
+    #[must_use]
+    pub fn coords_to_index(&self, pos: (isize, isize)) -> Option<usize> {
         let (x, y): (usize, usize) = (pos.0.try_into().ok()?, pos.1.try_into().ok()?);
         if x >= self.width || y >= self.height {
             return None;

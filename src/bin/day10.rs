@@ -21,14 +21,15 @@ fn find_then_empty(grid: &mut Grid, c: char) -> ArrayVec<(isize, isize), 12> {
     found
 }
 
-fn get_min_dists(grid: &Grid, from: (isize, isize)) -> HashMap<(isize, isize), usize> {
-    let mut dists = HashMap::from([(from, 0)]);
+fn get_min_dists(grid: &Grid, from: (isize, isize)) -> Vec<Option<usize>> {
+    let mut dists = vec![None; grid.height * grid.width];
+    dists[grid.coords_to_index(from).unwrap()] = Some(0);
     let mut queue = VecDeque::from([from]);
     while let Some(position) = queue.pop_front() {
-        let d = dists[&position];
+        let d = dists[grid.coords_to_index(position).unwrap()].unwrap();
         for nbr in Grid::orthogonal(position) {
-            if grid.get(nbr) == Some(&'.') && !dists.contains_key(&nbr) {
-                dists.insert(nbr, d + 1);
+            if grid.get(nbr) == Some(&'.') && !dists[grid.coords_to_index(nbr).unwrap()].is_some() {
+                dists[grid.coords_to_index(nbr).unwrap()] = Some(d + 1);
                 queue.push_back(nbr);
             }
         }
@@ -37,7 +38,7 @@ fn get_min_dists(grid: &Grid, from: (isize, isize)) -> HashMap<(isize, isize), u
 }
 
 fn optimal_path(grid: &Grid, start: (isize, isize), end: (isize, isize)) -> Option<usize> {
-    get_min_dists(grid, start).get(&end).copied()
+    get_min_dists(grid, end)[grid.coords_to_index(start).unwrap()]
 }
 
 fn get_optimal_moves(grid: &Grid) -> usize {
@@ -62,7 +63,7 @@ fn optimal_path2(
         dimensions
             .iter()
             .zip(&distances_to_ends)
-            .map(|(p, t)| t.get(p).copied().unwrap())
+            .filter_map(|(p, t)| t.get(grid.coords_to_index(*p).unwrap()).copied().unwrap())
             .max()
             .unwrap()
     };
