@@ -93,8 +93,7 @@ impl Grid {
     }
 
     pub fn set(&mut self, pos: (isize, isize), value: char) -> Option<()> {
-        *self.get_mut(pos)? = value;
-        Some(())
+        self.get_mut(pos).map(|item| *item = value)
     }
 
     #[allow(clippy::cast_possible_wrap)]
@@ -110,6 +109,12 @@ impl Grid {
     }
 }
 
+/// Returns the opposite direction from N,E,S,W.
+///
+/// # Panics
+///
+/// Panics if passed usize is outside the range 0..4
+#[must_use]
 pub fn opposite_dir(dir: usize) -> usize {
     match dir {
         NORTH => SOUTH,
