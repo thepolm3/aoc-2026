@@ -24,7 +24,7 @@ fn find_then_empty(grid: &mut Grid, c: char) -> ArrayVec<(isize, isize), 12> {
 fn get_min_dists(grid: &Grid, from: (isize, isize)) -> HashMap<(isize, isize), usize> {
     let mut dists = HashMap::from([(from, 0)]);
     let mut queue = VecDeque::from([from]);
-    while let Some(position) = queue.pop_back() {
+    while let Some(position) = queue.pop_front() {
         let d = dists[&position];
         for nbr in Grid::orthogonal(position) {
             if grid.get(nbr) == Some(&'.') && !dists.contains_key(&nbr) {
