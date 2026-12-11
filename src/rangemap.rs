@@ -1,4 +1,7 @@
-use std::ops::{Add, AddAssign};
+use std::{
+    iter::Inspect,
+    ops::{Add, AddAssign},
+};
 
 #[derive(Debug, PartialEq, Hash, Default, Clone, Copy)]
 pub struct SimpleRange {
@@ -74,7 +77,7 @@ impl SimpleRange {
             .then(|| {
                 self.start
                     .map(|start| item - start)
-                    .and(self.end.map(|end| item - end))
+                    .or(self.end.map(|end| item - end))
             })
             .flatten()
     }
@@ -83,6 +86,13 @@ impl SimpleRange {
     /// # Panics
     /// panics if the offset is negative and the end is none, or positive and the start point is none
     pub fn at_offset(self, offset: i128) -> i128 {
+        //fix for -0
+        if offset == 0
+            && self.start.is_none()
+            && let Some(e) = self.end
+        {
+            return e;
+        }
         match (offset >= 0, self.start, self.end) {
             (true, Some(x), _) | (false, _, Some(x)) => x + offset,
             _ => panic!("invalid offset for range"),
@@ -90,8 +100,15 @@ impl SimpleRange {
     }
 
     #[must_use]
+    pub fn split_at(self, at: i128) -> Option<[Self; 2]> {
+        self.contains(at).then(|| match (self.start, self.end) {
+            (None, None) => [Self::from_end(at), Self::from_start(at)],
+            (Some(x), _) | (None, Some(x)) => Self::split_at_offset_unchecked(self, at - x),
+        })
+    }
+    #[must_use]
     //positive offset splits from start, reversed splits from end
-    pub fn split_at_unchecked(self, offset: i128) -> [Self; 2] {
+    pub fn split_at_offset_unchecked(self, offset: i128) -> [Self; 2] {
         if offset >= 0 {
             [
                 Self {
@@ -136,8 +153,8 @@ impl Add<i128> for SimpleRange {
 
 impl AddAssign<i128> for SimpleRange {
     fn add_assign(&mut self, rhs: i128) {
-        self.start.map(|start| start + rhs);
-        self.end.map(|end| end + rhs);
+        self.start = self.start.map(|start| start + rhs);
+        self.end = self.end.map(|end| end + rhs);
     }
 }
 
@@ -169,8 +186,7 @@ impl RangeMap {
 
     pub fn simple_negate(reversed: &mut bool, range: &mut SimpleRange) {
         *reversed = !*reversed;
-        range.start = range.end.map(|end| -end);
-        range.start = range.start.map(|start| -start);
+        (range.start, range.end) = (range.end.map(|end| -end), range.start.map(|start| -start));
     }
 
     pub fn add_range(&mut self, val: i128) {
@@ -205,10 +221,10 @@ impl RangeMap {
             let domain = self.domain.swap_remove(index);
             let (reversed, range) = self.range.swap_remove(index);
 
-            self.domain.extend(domain.split_at_unchecked(offset));
+            self.domain.extend(domain.split_at_offset_unchecked(offset));
             self.range.extend(
                 range
-                    .split_at_unchecked(offset)
+                    .split_at_offset_unchecked(offset)
                     .map(|range| (reversed, range)),
             );
         }
@@ -220,7 +236,7 @@ impl RangeMap {
     {
         self.split_at(than);
         for (reversed, range) in &mut self.range {
-            if *reversed && range.start == Some(than) || !*reversed && range.end == Some(than) {
+            if range.start >= Some(than) && (range.start.is_some() || !*reversed) {
                 f(reversed, range);
             }
         }
@@ -229,7 +245,7 @@ impl RangeMap {
     where
         F: FnMut(&mut bool, &mut SimpleRange),
     {
-        self.map_range_greater_or_equal(than - 1, f);
+        self.map_range_greater_or_equal(than + 1, f);
     }
     pub fn map_range_smaller<F>(&mut self, than: i128, mut f: F)
     where
@@ -237,7 +253,7 @@ impl RangeMap {
     {
         self.split_at(than);
         for (reversed, range) in &mut self.range {
-            if *reversed && range.start == Some(than) || !*reversed && range.start == Some(than) {
+            if range.end <= Some(than) && (range.end.is_some() || *reversed) {
                 f(reversed, range);
             }
         }
@@ -259,6 +275,7 @@ impl RangeMap {
             .enumerate()
             .find_map(|(i, domain)| domain.offset(from).map(|offset| (i, offset)))
             .expect("No range matching value!");
+
         let (reversed, range) = self.range[index];
         range.at_offset(if reversed { -1 } else { 1 } * offset)
     }

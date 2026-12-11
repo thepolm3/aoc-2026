@@ -1,5 +1,3 @@
-use aoc_2026::rangemap::SimpleRange;
+use aoc_2026::rangemap::{RangeMap, SimpleRange};
 
-fn main() {
-    let range = SimpleRange
-}
+fn main() {}
