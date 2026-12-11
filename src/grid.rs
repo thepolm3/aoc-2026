@@ -102,7 +102,7 @@ impl Grid {
     }
 
     /// # Panics
-    /// This function cannot panic, since `self.positions()` always gives indexes in range
+    /// panics if the grid is created from a malformed string
     pub fn enumerate(&self) -> impl Iterator<Item = (&char, (isize, isize))> {
         self.positions()
             .map(|(x, y)| (self.get((x, y)).unwrap(), (x, y)))
